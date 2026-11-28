@@ -1,0 +1,110 @@
+\documentclass[10pt,twocolumn,a4paper]{article}
+\usepackage[margin=1.6cm]{geometry}
+\usepackage{times,graphicx,booktabs,amsmath,amssymb,url,titlesec}
+\usepackage[font=small,labelfont=bf]{caption}
+\titlespacing*{\section}{0pt}{6pt}{3pt}\titlespacing*{\subsection}{0pt}{4pt}{2pt}
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\setlength{\textfloatsep}{6pt}\setlength{\columnsep}{0.6cm}
+\begin{document}
+\twocolumn[{\begin{center}
+{\scshape\footnotesize The University of Lahore $\bullet$ Department of Intelligent Systems $\bullet$ AI-101 Introduction to Artificial Intelligence}\\[3pt]
+{\large\bfseries Task B3: Predicting Star Ratings of E-Commerce Clothing Reviews}\\[3pt]
+Alyzeh \quad$|$\quad Roll No. 70177871 \quad$|$\quad Section A\\
+{\footnotesize Repository: \texttt{https://github.com/alyzehehe7667-ai/AI101-ML-Assignment-70177871} $|$ Instructor: Dr. Muhammad Awais, AI Architect}
+\vspace{3pt}\hrule\vspace{8pt}\end{center}}]
+
+
+\section{Introduction}
+Online clothing retailers receive many written reviews, and predicting the star rating from a review helps them find unhappy customers and check inconsistent ratings. Three classifiers were compared on text, customer and product features, with and without class weighting. Class-weighted logistic regression, chosen on validation data, reached a test macro-F1 of 0.484 against 0.143 for a majority-class baseline, and text carried almost all of the useful information.
+
+\section{Problem Statement}
+Each example $x$ holds a review title and text, reviewer age, positive-feedback count and three product categories. We learn $f: x\mapsto y\in\{1,\dots,5\}$, a supervised ordinal 5-class problem, treated here as multi-class classification. The primary metric is macro-F1 because classes are strongly imbalanced; ordinal MAE (mean $|\hat y-y|$ in stars) measures how far errors fall. \texttt{Recommended IND} is excluded: the customer fills it in together with the rating, so it would not be available at prediction time and would leak the target.
+
+\section{Dataset Used}
+Women's E-Commerce Clothing Reviews [1] (Kaggle, CC0 public domain) contains anonymised customer reviews from a real retailer. The raw file has 23\,486 rows and 10 columns. We dropped \texttt{Recommended IND} and the index column, removed 845 rows with empty review text and 1 duplicate (same item, age, text and rating), merged title and text, and set missing categories to ``Unknown'' (13 rows).
+
+\section{Dataset Statistics}
+\begin{center}\small\captionof{table}{Dataset statistics.}
+\begin{tabular}{lr}\toprule Property & Value\\\midrule
+Samples (after cleaning) & 22\,640\\
+Inputs (numeric / categorical / text) & 3 / 3 / 1\\
+Ratings 1 / 2 / 3 (\%) & 3.63 / 6.84 / 12.47\\
+Ratings 4 / 5 (\%) & 21.68 / 55.38\\
+Review length, words: mean $\pm$ sd (range) & 63.1 $\pm$ 29.1 (2--121)\\
+Age: mean $\pm$ sd (range) & 43.3 $\pm$ 12.3 (18--99)\\
+Vocabulary (all cleaned text) & 14\,679\\
+Raw missing: title / text / categories & 3810 / 845 / 14\\
+Train / validation / test & 15\,848 / 3396 / 3396\\\bottomrule
+\end{tabular}\end{center}
+\begin{center}\includegraphics[width=\linewidth]{eda.png}\captionof{figure}{Rating distribution, review length, age and ratings by department.}\end{center}
+Ratings are heavily skewed to 5. Mean length is highest for 3 stars (67.6 words) and lowest for 5 stars (60.6). Among named departments, ``Trend'' has the lowest share of 5-star reviews (44\%).
+
+\section{Methodology}
+\subsection{Learning Setting}
+Supervised classification with multinomial logistic regression (linear probabilistic baseline), linear SVM (suited to sparse text) and LightGBM (non-linear boosted trees). Features: TF-IDF of word uni- and bigrams (minimum document frequency 3, at most 20\,000 terms, sublinear term frequency); standardised age, $\log(1+\text{feedback count})$ and review length; one-hot division, department and class.
+
+\subsection{Data Split Approach}
+Stratified 70/15/15 split (seed 42). The vectoriser, scaler and encoder sat in one pipeline fitted on the training split only (the vocabulary count in Table 1 is descriptive only). Settings were chosen by validation macro-F1; models were not refitted on validation data, and the test set was used only for final evaluation. Runs used Google Colab (CPU), Python 3.13.18, scikit-learn 1.6.1 and LightGBM 4.6.0; training and tuning took 869.8 s.
+
+\subsection{Parameter Settings}
+\begin{center}\footnotesize\captionof{table}{Search space and selected values (unweighted / balanced).}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{1.7cm}p{4.2cm}p{1.8cm}@{}}\toprule Model & Search space & Selected\\\midrule
+Logistic Reg. & $C\in\{0.1,0.3,1,3,10\}$; max.\ 3000 iterations & $C=10$ / 1\\
+Linear SVM & $C\in\{0.01,0.03,0.1,0.3,1\}$; max.\ 5000 iterations & $C=1$ / 0.1\\
+LightGBM & trees \{100,300\}; leaves \{15,31\}; rate 0.05 & 300, 15 (both)\\\bottomrule
+\end{tabular}\end{center}
+
+\section{Results and Analysis}
+\subsection{Results}
+\begin{center}\scriptsize\captionof{table}{Results. W = balanced class weights. R1--R5: test recall per rating. Best test value per column in bold (excluding baseline recall).}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}lccccccccc@{}}\toprule Model & Val F1 & Acc & Mac-F1 & Wt-F1 & MAE & R1 & R2 & R3 & R4/R5\\\midrule
+Majority & -- & .554 & .143 & .395 & .817 & .00 & .00 & .00 & .00/1.00\\
+LogReg & .454 & .652 & .446 & .635 & .426 & .23 & .23 & .39 & .38/.90\\
+LogReg W & \textbf{.496} & .638 & .484 & .647 & .441 & \textbf{.46} & .33 & \textbf{.44} & \textbf{.47}/.80\\
+SVM & .452 & .650 & .434 & .629 & .442 & .20 & .23 & .37 & .37/.90\\
+SVM W & .487 & \textbf{.663} & \textbf{.488} & \textbf{.652} & \textbf{.419} & \textbf{.46} & \textbf{.35} & .44 & .34/.89\\
+LGBM & .430 & .653 & .438 & .625 & .448 & .22 & .20 & .39 & .34/\textbf{.92}\\
+LGBM W & .465 & .625 & .475 & .633 & .461 & .42 & .30 & \textbf{.44} & .46/.78\\\bottomrule
+\end{tabular}\end{center}
+\begin{center}\includegraphics[width=0.72\linewidth]{confusion_5class.png}\captionof{figure}{Test confusion matrix, balanced logistic regression.}\end{center}
+\begin{center}\footnotesize\captionof{table}{Ablation (balanced logistic regression, test).}
+\begin{tabular}{lcccc}\toprule Features & Acc & Macro-F1 & Wt-F1 & MAE\\\midrule
+Structured & .287 & .204 & .327 & 1.451\\
+Text & .639 & .484 & .648 & .440\\
+Combined & .638 & .484 & .647 & .441\\\bottomrule
+\end{tabular}\end{center}
+\begin{center}\footnotesize\captionof{table}{Three classes (negative 1--2, neutral 3, positive 4--5).}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccccc@{}}\toprule Setup & Acc & Mac-F1 & R neg & R neu & R pos\\\midrule
+Trained on 3 & .817 & .653 & .598 & .558 & .889\\
+5-class mapped & .818 & .634 & .598 & .444 & .909\\\bottomrule
+\end{tabular}\end{center}
+
+\subsection{Analysis}
+\textbf{Model comparison.} Balanced weighting raised test macro-F1 for all three models (0.446 to 0.484, 0.434 to 0.488, 0.438 to 0.475) by recovering rare ratings, mostly at the cost of 5-star recall; accuracy fell for logistic regression and LightGBM but rose for the SVM. The balanced SVM scored slightly higher on test (0.488 vs.\ 0.484), but logistic regression remains the selected model because selection used validation data (0.496 vs.\ 0.487).
+
+\textbf{Confused ratings.} By rate, true 2 predicted as 3 is most common (41.2\%, 96 reviews). By count, 4 and 5 dominate: 321 five-star reviews predicted as 4 and 209 four-star reviews predicted as 5. Adjacent ratings often differ only in tone, so much of this looks like label ambiguity, although model limitations also contribute.
+
+\textbf{Structured features.} Alone they reached macro-F1 0.204, above the baseline but weak. Adding them to text changed macro-F1 by less than 0.001, so they add essentially nothing; they shifted some recall between classes (1 star .41 to .46, 2 stars .35 to .33).
+
+\textbf{Three-class framing.} Training directly on three classes improved macro-F1 over mapped 5-class predictions (0.653 vs.\ 0.634) and neutral recall (0.558 vs.\ 0.444) at equal accuracy. It suits a business that mainly needs to route complaints, but it loses the 4/5 distinction and still misses about 40\% of negative reviews. Its higher scores than the 5-class task partly reflect an easier problem.
+
+\textbf{Misclassified examples.} (i) True 4, predicted 5: ``\emph{really happy with them. soft and light material}''. The text reads as fully positive, so the label is ambiguous. (ii) True 3, predicted 4: ``\emph{Cute! \dots\ the downside is \dots\ very heavy and stiff \dots\ i'm keeping it though}''. Praise and complaints are mixed. (iii) True 5, predicted 2: ``\emph{Flattering, versatile, packable}'', followed by a long account of wrong sizes (``\emph{too short}'', ``\emph{i swam in that one}''). A bag of n-grams likely weighted these complaints without seeing that the final size fitted.
+
+\textbf{Limitations.} A single split; TF-IDF ignores word order beyond bigrams; ordinal structure is not modelled; several selected values lie at a grid edge.
+
+\section{Conclusion}
+Linear models on TF-IDF with class weights gave the best macro-F1, and structured features did not help. Next steps are ordinal methods and sentence embeddings.
+
+\section*{AI Use Disclosure}
+I used Claude (Anthropic) for writing code and drafting this report. AI-generated or substantially assisted parts: all notebook code cells and all report sections, including the analysis. I verified this content by by comparing the results table in my Colab notebook output with the results table (Table~3) in this report. The experiments were run by me in Google Colab, and I take full responsibility for this work.
+
+\begin{thebibliography}{9}\small
+\bibitem{a} nicapotato, ``Women's E-Commerce Clothing Reviews,'' Kaggle. \url{https://www.kaggle.com/datasets/nicapotato/womens-ecommerce-clothing-reviews}
+\bibitem{b} F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \emph{JMLR}, vol. 12, pp. 2825--2830, 2011.
+\bibitem{c} G. Ke et al., ``LightGBM: A highly efficient gradient boosting decision tree,'' in \emph{Proc. NeurIPS}, 2017.
+\end{thebibliography}
+\end{document}
