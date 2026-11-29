@@ -1,0 +1,80 @@
+[
+ {
+  "type": "good",
+  "image": "309430053_cc58bcc36a.jpg",
+  "sentence_bleu4": 1.0,
+  "generated": "a person is swimming in the ocean",
+  "references": [
+   "a boat floating on blue water",
+   "a boat floats near someone swimming in clear blue water",
+   "a person is swimming in crystal clear ocean water while his or her boat is anchored in the background",
+   "a person swims in a shallow turquoise sea toward an empty tethered rowboat",
+   "someone is swimming in the ocean near an unmanned rowboat"
+  ]
+ },
+ {
+  "type": "good",
+  "image": "3165750962_e2e3843679.jpg",
+  "sentence_bleu4": 1.0,
+  "generated": "a brown dog is running through the snow",
+  "references": [
+   "a brown dog is running on a snow covered path",
+   "a brown dog is running through the snow",
+   "a brown dog runs down a snow covered path",
+   "a brown dog runs through a snowy trail",
+   "a dog runs on a snowy path"
+  ]
+ },
+ {
+  "type": "good",
+  "image": "2240539658_dea8db6e55.jpg",
+  "sentence_bleu4": 1.0,
+  "generated": "two dogs are playing in the snow",
+  "references": [
+   "a brown and black dog are fighting on snow",
+   "two dogs are playing in the white snow",
+   "two dogs playing in the snow",
+   "two dogs play in the snow",
+   "two large dogs play together in the snow"
+  ]
+ },
+ {
+  "type": "poor",
+  "image": "2882743431_c3e6cd1b5c.jpg",
+  "sentence_bleu4": 0,
+  "generated": "two dogs are playing with each other",
+  "references": [
+   "a black dog bites a white dog on the grass",
+   "a brown dog is nibbling at the white dog s face",
+   "a brown dog mouthing at a white dog",
+   "a brown dog playfully bites a white dog",
+   "one dog makes a playful bite on another dog"
+  ]
+ },
+ {
+  "type": "poor",
+  "image": "3217266166_4e0091860b.jpg",
+  "sentence_bleu4": 0,
+  "generated": "a group of a group of people on a green",
+  "references": [
+   "children play with large hoops",
+   "little kids playing with sparklers at night",
+   "two small children are twirling sparkling rope",
+   "two young boys playing with sparklers",
+   "two young children and an older man play with sparklers"
+  ]
+ },
+ {
+  "type": "poor",
+  "image": "2045562030_654ddea5e5.jpg",
+  "sentence_bleu4": 0.010043468297595231,
+  "generated": "a woman with a red mohawk and a woman wearing a red shirt and a black shirt and a woman wearing a red shirt and a green headband",
+  "references": [
+   "a group of teenagers one with pink hair",
+   "a group of teenagers talk near a cement wall",
+   "a group of teenagers talk next to a building with sandy columns",
+   "two girls with pink streaked hair and two boys with black hair standing next to a concrete building",
+   "two young girls with dyed hair talk to two boys in black"
+  ]
+ }
+]
