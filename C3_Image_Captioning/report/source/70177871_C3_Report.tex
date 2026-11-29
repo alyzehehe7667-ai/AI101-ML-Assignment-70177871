@@ -1,0 +1,113 @@
+\documentclass[10pt,twocolumn,a4paper]{article}
+\usepackage[margin=1.6cm]{geometry}
+\usepackage{times,graphicx,booktabs,amsmath,amssymb,url,titlesec}
+\usepackage[font=small,labelfont=bf]{caption}
+\titlespacing*{\section}{0pt}{6pt}{3pt}\titlespacing*{\subsection}{0pt}{4pt}{2pt}
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\setlength{\textfloatsep}{6pt}\setlength{\columnsep}{0.6cm}
+\begin{document}
+\twocolumn[{\begin{center}
+{\scshape\footnotesize The University of Lahore $\bullet$ Department of Intelligent Systems $\bullet$ AI-101 Introduction to Artificial Intelligence}\\[3pt]
+{\large\bfseries Task C3: Image Captioning with a CNN Encoder and an LSTM Decoder}\\[3pt]
+Alyzeh \quad$|$\quad Roll No. 70177871 \quad$|$\quad Section A\\
+{\footnotesize Repository: \texttt{https://github.com/alyzehehe7667-ai/AI101-ML-Assignment-70177871} $|$ Instructor: Dr. Muhammad Awais, AI Architect}
+\vspace{3pt}\hrule\vspace{8pt}\end{center}}]
+
+
+\section{Introduction}
+Automatic image captions help visually impaired users and make photo collections searchable. We trained two CNN--LSTM captioners on Flickr8k, a merge model and a visual-attention model, and compared three decoders and a pretrained BLIP model. The attention model with beam search ($k=3$), selected on validation data, reached a test BLEU-4 of 0.209, above the merge model with the same decoder (0.188) and below zero-shot BLIP (0.255).
+
+\section{Problem Statement}
+Given an RGB image $I$, generate a word sequence $y=(y_1,\dots,y_T)$ describing it: supervised image-to-text sequence learning, maximising $\sum_t\log p(y_t\mid y_{<t},I)$ in training. Success is corpus BLEU-1 to BLEU-4 against five references per image. The data are small, and one image has many valid descriptions.
+
+\section{Dataset Used}
+Flickr8k [1], obtained from Kaggle (\texttt{adityajn105/flickr8k}), holds Flickr photographs of people and animals in action, each with five human-written captions; it is used here for coursework under the terms of its source. Captions were lower-cased, characters other than letters and digits removed, and \texttt{<start>}/\texttt{<end>} added. Words seen fewer than 5 times in training became \texttt{<unk>}; training captions were cut at 30 words.
+
+\section{Dataset Statistics}
+\begin{center}\small\captionof{table}{Dataset statistics.}
+\begin{tabular}{lr}\toprule Property & Value\\\midrule
+Images / captions & 8091 / 40\,455\\
+Train / validation / test images & 6000 / 1000 / 1091\\
+Caption words: mean / median / 95th pct & 10.82 / 10 / 18\\
+Caption words: min--max & 1--37\\
+Train vocabulary before threshold & 7434\\
+Vocabulary after (incl.\ 4 special) & 2557\\
+Test out-of-vocabulary word rate & 3.24\%\\\bottomrule
+\end{tabular}\end{center}
+\begin{center}\includegraphics[width=\linewidth]{eda.png}\captionof{figure}{Caption lengths (all) and most frequent training words.}\end{center}
+After function words, frequent words include \emph{dog} (5981) and \emph{man} (5331).
+
+\section{Methodology}
+\subsection{Learning Setting}
+The encoder is a frozen ImageNet ResNet-50; its $7\times7\times2048$ features were cached. \textbf{Merge} [2] maps the mean-pooled feature through a dense layer, encodes the caption prefix with an LSTM, adds the two and applies a dense layer and softmax. \textbf{Attention} [3] (the variation) uses an LSTM cell that attends additively over the 49 regions with a learned sigmoid gate on the context vector. BLIP-base [4] was evaluated zero-shot (beam 3), without training.
+
+\subsection{Data Split Approach}
+Images were shuffled (seed 42) and split by image, so all five captions stay in one set. The vocabulary used training captions only. Early stopping used validation loss; model and decoder were selected by validation BLEU-4. The test set was used only for final reporting.
+
+\subsection{Parameter Settings}
+\begin{center}\footnotesize\captionof{table}{Settings (fixed; only epoch and decoder were selected).}
+\begin{tabular}{lcc}\toprule Setting & Merge & Attention\\\midrule
+Embedding / hidden & 256 / 512 & 256 / 512\\
+Attention size & -- & 256\\
+Dropout & 0.5 & 0.5\\
+Adam learning rate & $10^{-3}$ & $4\times10^{-4}$\\
+Batch / max epochs / patience & 128/20/3 & 128/20/3\\
+Gradient clip norm & 5 & 5\\
+Best / run epochs & 8 / 11 & 12 / 15\\
+Parameters & 4\,855\,037 & 11\,542\,526\\
+Training time (s) & 126.5 & 604.4\\\bottomrule
+\end{tabular}\end{center}
+Teacher forcing and padding-masked cross-entropy were used. Decoding compared greedy and beam $k\in\{3,5\}$ (score divided by length, maximum 30 words; \texttt{<unk>} blocked). Hardware: Google Colab, Tesla T4; Python 3.13.16, PyTorch 2.14.1, torchvision 0.29.1; feature extraction 79.9 s.
+
+\section{Results and Analysis}
+\subsection{Results}
+\begin{figure*}[t]\centering
+\begin{minipage}[t]{0.158\textwidth}\centering\includegraphics[width=\linewidth,height=2.3cm,keepaspectratio]{ex1.png}\\[2pt]\scriptsize\textbf{(1) Good 1.00}\\ a person is swimming in the ocean\end{minipage}\hfill
+\begin{minipage}[t]{0.158\textwidth}\centering\includegraphics[width=\linewidth,height=2.3cm,keepaspectratio]{ex2.png}\\[2pt]\scriptsize\textbf{(2) Good 1.00}\\ a brown dog is running through the snow\end{minipage}\hfill
+\begin{minipage}[t]{0.158\textwidth}\centering\includegraphics[width=\linewidth,height=2.3cm,keepaspectratio]{ex3.png}\\[2pt]\scriptsize\textbf{(3) Good 1.00}\\ two dogs are playing in the snow\end{minipage}\hfill
+\begin{minipage}[t]{0.158\textwidth}\centering\includegraphics[width=\linewidth,height=2.3cm,keepaspectratio]{ex4.png}\\[2pt]\scriptsize\textbf{(4) Poor 0.00}\\ two dogs are playing with each other\end{minipage}\hfill
+\begin{minipage}[t]{0.158\textwidth}\centering\includegraphics[width=\linewidth,height=2.3cm,keepaspectratio]{ex5.png}\\[2pt]\scriptsize\textbf{(5) Poor 0.00}\\ a group of a group of people on a green\end{minipage}\hfill
+\begin{minipage}[t]{0.158\textwidth}\centering\includegraphics[width=\linewidth,height=2.3cm,keepaspectratio]{ex6.png}\\[2pt]\scriptsize\textbf{(6) Poor 0.01}\\ a woman with a red mohawk and a woman wearing a red shirt and a black shirt and a woman wearing a red shirt and a green headband\end{minipage}\hfill
+\caption{Three best and three worst test captions by smoothed sentence BLEU-4 (attention, beam $k=3$).}\end{figure*}
+
+\begin{center}\scriptsize\captionof{table}{Test BLEU (B1--B4), distinct words (W) and distinct captions (C). Val = validation B4. $\ast$ selected. Best of own models in bold.}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lccccccc@{}}\toprule Model, decoder & Val & B1 & B2 & B3 & B4 & W & C\\\midrule
+Merge, greedy & .171 & .557 & .382 & .254 & .170 & 283 & 824\\
+Merge, $k$=3 & .188 & .579 & .404 & .276 & .188 & 295 & 753\\
+Merge, $k$=5 & .185 & .581 & .409 & .281 & .192 & 290 & 717\\
+Attn, greedy & .187 & .590 & .414 & .281 & .187 & \textbf{355} & \textbf{1018}\\
+Attn, $k$=3 $\ast$ & .220 & .612 & .440 & .307 & .209 & \textbf{355} & 999\\
+Attn, $k$=5 & .216 & \textbf{.621} & \textbf{.447} & \textbf{.313} & \textbf{.214} & 345 & 977\\\midrule
+BLIP, $k$=3 & -- & .645 & .486 & .354 & .255 & 516 & 826\\\bottomrule
+\end{tabular}\end{center}
+\begin{center}\includegraphics[width=\linewidth]{loss_curves.png}\captionof{figure}{Training and validation loss.}\end{center}
+
+\subsection{Analysis}
+\textbf{Models.} Attention beat merge in BLEU-4 with every decoder, although its best validation loss was higher (2.859 vs.\ 2.713): per-word loss under teacher forcing and overlap of freely generated captions measure different things. Both models overfit after their best epoch. Attention also has more parameters, so the gain cannot be attributed to attention alone.
+
+\textbf{Beam search.} It raised test BLEU-4 for both models (merge .170 to .192; attention .187 to .214). It also made captions somewhat more generic: distinct captions fell from 824 to 717 and from 1018 to 977 between greedy and $k=5$. Distinct words changed less and not monotonically for merge. $k=5$ scored slightly higher than $k=3$ on test, but $k=3$ was selected on validation.
+
+\textbf{Safe, repetitive captions.} The reference captions of the test set use 3359 distinct words, our models only 283--355. Maximum-likelihood training favours frequent patterns, beam search seeks high-probability sequences, and the data are small and dominated by subjects such as dogs; e.g.\ ``a dog is running through a field of grass'' appeared 12 times (merge, greedy).
+
+\textbf{Errors} (selected model; Fig.~2 and 12 random test images inspected visually). \emph{Actions}: a break dancer is ``standing on a sidewalk'' and a worker drilling is only ``standing''; sparklers are missed. \emph{Counting}: one guitarist becomes ``a group of people''. \emph{Gender}: a girls' basketball game is called ``a group of men'', consistent with a biased assumption. \emph{Colours/objects}: clothing is sometimes misdescribed, e.g.\ a ``white dress'' for a man in a wedding group. \emph{Repetition}: examples 5 and 6 loop over phrases, as an LSTM can when it loses track of what it has said. Example 4 is reasonable but scores zero, showing the limits of BLEU. This small sample does not measure error frequencies.
+
+\textbf{Pretrained comparison.} BLIP led by 0.046 in BLEU-4 over our selected model and used more distinct words (516), with shorter captions (6.9 vs.\ 10.6 words). Its much larger pretraining is the likely reason.
+
+\textbf{Limitations.} One split and seed, no hyperparameter search, a frozen encoder.
+
+\section{Conclusion}
+Attention with beam search was the best model we trained, but it still misses actions and repeats common phrases. Next steps are fine-tuning the encoder and adding a repetition penalty.
+
+\section*{AI Use Disclosure}
+I used Claude (Anthropic) for writing code and drafting this report. AI-generated or substantially assisted parts: all notebook code cells and all report sections, including the analysis and the visual error inspection. I verified this content by by comparing BLEU values in my Colab notebook output with Table~3 and checking the sample test images against the error analysis. The experiments were run by me in Google Colab, and I take full responsibility for this work.
+
+\begin{thebibliography}{9}\footnotesize
+\bibitem{a} M. Hodosh, P. Young, J. Hockenmaier, ``Framing image description as a ranking task,'' \emph{JAIR}, vol. 47, pp. 853--899, 2013. \url{https://www.kaggle.com/datasets/adityajn105/flickr8k}
+\bibitem{b} M. Tanti, A. Gatt, K. Camilleri, ``Where to put the image in an image caption generator,'' \emph{Natural Language Engineering}, vol. 24, no. 3, 2018.
+\bibitem{c} K. Xu et al., ``Show, attend and tell,'' in \emph{Proc. ICML}, 2015.
+\bibitem{d} J. Li et al., ``BLIP: Bootstrapping language-image pre-training,'' in \emph{Proc. ICML}, 2022.
+\bibitem{e} A. Paszke et al., ``PyTorch,'' in \emph{Proc. NeurIPS}, 2019.
+\end{thebibliography}
+\end{document}
