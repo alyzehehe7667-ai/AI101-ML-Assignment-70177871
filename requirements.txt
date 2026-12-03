@@ -1,13 +1,6 @@
 numpy
 pandas
-scipy
 scikit-learn
 matplotlib
 seaborn
-ucimlrepo
 jupyter
-nltk
-torch
-torchvision
-Pillow
-tqdm
