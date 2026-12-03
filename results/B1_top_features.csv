@@ -1,0 +1,26 @@
+direction,feature,coef
+fraud,txt__link url,3.918569
+fraud,txt__accion,3.572107
+fraud,txt__earn,3.279535
+fraud,txt__aptitude staffing,3.256126
+fraud,txt__money,3.202138
+fraud,txt__hotel,3.082636
+fraud,txt__link,2.827780
+fraud,txt__aptitude,2.711379
+fraud,txt__novation,2.611685
+fraud,txt__cf,2.594582
+fraud,txt__leveraging career,2.591667
+fraud,txt__ae,2.552781
+fraud,txt__high school,2.541054
+fraud,txt__data entry,2.497610
+fraud,txt__timejob,2.443551
+real,cat__function_Health Care Provider,-2.911240
+real,cat__industry_Internet,-2.447404
+real,txt__client,-2.229637
+real,cat__country_GR,-2.226443
+real,txt__growing,-2.082423
+real,txt__companies,-1.849987
+real,txt__fun,-1.815483
+real,txt__english,-1.799893
+real,cat__industry_Education Management,-1.777663
+real,txt__exceptional,-1.699290
