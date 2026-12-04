@@ -1,4 +1,0 @@
-Feature_Set,Num_Features,Threshold,Precision_Fraud,Recall_Fraud,F1_Fraud,PR_AUC,ROC_AUC
-Structured,86,0.150,0.3660,0.6615,0.4712,0.4083,0.9216
-Text,20000,0.502,0.9537,0.7923,0.8655,0.9342,0.9918
-Combined,20086,0.516,0.9455,0.8000,0.8667,0.9491,0.9934
