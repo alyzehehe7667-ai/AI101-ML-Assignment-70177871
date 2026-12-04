@@ -1,1 +1,0 @@
-Put B1_EDA_Figure1.jpg and B1_Results_Figure2.png in this figures/ folder before uploading step3.
