@@ -1,7 +1,0 @@
-filter,pairs remaining
-raw pairs,753913
-remove empty pairs,753913
-remove duplicate pairs,724408
-length ratio > 3 (either way) removed,719690
-sentences longer than 30 tokens removed,432566
-targets without Urdu script removed,431215
