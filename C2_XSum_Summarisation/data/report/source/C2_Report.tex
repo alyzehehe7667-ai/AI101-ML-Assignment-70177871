@@ -1,0 +1,140 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[margin=1.7cm,columnsep=0.6cm]{geometry}
+\usepackage{times}
+\usepackage{titlesec}
+\titleformat{\section}{\centering\bfseries\small\scshape}{\thesection.}{0.4em}{}
+\titlespacing*{\section}{0pt}{6pt}{3pt}
+\titleformat{\subsection}{\itshape\small}{\thesubsection}{0.4em}{}
+\titlespacing*{\subsection}{0pt}{4pt}{2pt}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx,booktabs,amsmath,amssymb,url,hyperref}
+\usepackage[font=footnotesize,labelfont=bf]{caption}
+\setlength{\textfloatsep}{5pt plus 1pt minus 2pt}
+\setlength{\floatsep}{4pt plus 1pt minus 1pt}
+\setlength{\intextsep}{4pt plus 1pt minus 1pt}
+\setlength{\abovecaptionskip}{2pt}
+\renewcommand{\arraystretch}{0.95}
+\hypersetup{colorlinks=true,urlcolor=blue,citecolor=blue}
+
+\begin{document}
+\twocolumn[{\centering
+{\Large\bfseries Task C2: Abstractive Summarisation of BBC News Articles (XSum)\par}\vspace{4pt}
+{\normalsize Aliza Shakeel \textbar{} Roll No.\ 70177871 \textbar{} Section A\par}
+{\small\itshape AI-101 Introduction to Artificial Intelligence, Department of Intelligent Systems, The University of Lahore\par}
+{\small Repository: \url{https://github.com/alyzehehe7667-ai/AI101-ML-Assignment-70177871} \textbar{} Instructor: Dr.\ Muhammad Awais\par}\vspace{8pt}}]
+
+\section{Introduction}
+News readers want the gist of an article in one sentence, and writing such summaries by hand does not scale. We compare a Lead-1 baseline, a GRU encoder--decoder with attention trained from scratch (Model 1) and a fine-tuned \texttt{t5-small} (Model 2) on 1,000 XSum test articles. Fine-tuned t5-small reached ROUGE-1 / 2 / L of 32.07 / 10.50 / 24.99, against 20.48 / 4.07 / 16.63 for Model 1 and 16.87 / 1.67 / 12.43 for Lead-1, but 14 of 20 of its summaries that we checked contained a fact that is not in the article.
+
+\section{Problem Statement}
+Given a news article $x=(w_1,\dots,w_n)$, generate a one-sentence summary $y=(v_1,\dots,v_m)$ with $m\approx 21$ words (sequence-to-sequence, text to text). Success is measured by ROUGE-1, ROUGE-2 and ROUGE-L (F1) against the single reference summary. XSum summaries are abstractive, so copying text from the article is penalised, and a summary must not state facts that the article does not contain.
+
+\section{Dataset Used}
+XSum (Extreme Summarisation) [1] contains BBC articles, each with a one-sentence summary written by the journalist. We loaded \texttt{EdinburghNLP/xsum} from Hugging Face [2]; the official splits have 204,045 / 11,332 / 11,334 articles. We drew a random subset of 20,000 training, 1,000 validation and 1,000 test articles from the official train, validation and test splits (seed 42); no rows were removed. For the licence, see the dataset card.
+
+\section{Dataset Statistics}
+\begin{table}[h]
+\centering\small
+\caption{Dataset statistics (20k training subset).}
+\begin{tabular}{@{}lcc@{}}
+\toprule Property & Article & Summary\\ \midrule
+Mean length (words) & 375.0 & 21.1\\
+Median length (words) & 295.0 & 21.0\\
+95th percentile (words) & 934.0 & 30.0\\
+\multicolumn{3}{@{}l}{Compression ratio (mean of ratios): 19.0}\\
+\multicolumn{3}{@{}l}{Novel bigrams in summaries: 81.6\% (5,000 samples)}\\
+\multicolumn{3}{@{}l}{Articles over 400 tokens: 43.3\%}\\
+\multicolumn{3}{@{}l}{Model 1 vocabulary: 30,000; test \texttt{<unk>} rate: 2.12\%}\\
+\multicolumn{3}{@{}l}{Train / validation / test: 20,000 / 1,000 / 1,000}\\ \bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[h]
+\centering
+\includegraphics[width=\columnwidth]{figures/eda_lengths.png}
+\caption{EDA: article length (left, clipped at 1,500 words) and summary length (right) in the training subset.}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+Supervised sequence-to-sequence learning. \emph{Lead-1} takes the first sentence of the article as the summary. \emph{Model 1} is a word-level bidirectional GRU encoder with a GRU decoder and Bahdanau attention [3], trained from scratch with teacher forcing and decoded greedily. \emph{Model 2} is \texttt{t5-small} [4] fine-tuned for 3 epochs, decoded with beam search (4 beams, \texttt{no\_repeat\_ngram\_size}=3).
+
+\subsection{Data Split Approach}
+The subsets come from the official splits, so no test article appears in training. The Model 1 vocabulary (30,000 most frequent words, lower-cased) was built on the training subset only. Early stopping used validation loss, and the test set was used once for the final scores. The random seed was 42 for Python, NumPy and PyTorch.
+
+\subsection{Parameter Settings}
+\begin{table}[h]
+\centering\small
+\caption{Hyperparameter settings.}
+\begin{tabular}{@{}lp{2.6cm}p{2.7cm}@{}}
+\toprule Item & Model 1 (GRU) & Model 2 (t5-small)\\ \midrule
+Architecture & BiGRU enc., GRU dec., 48.0M params & t5-small, pretrained\\
+Embedding / hidden & 256 / 256 & model default\\
+Input / output length & 400 / 40 tokens & 512 / 64 tokens\\
+Optimiser, LR & Adam, $10^{-3}$ & AdamW, $3\times10^{-4}$\\
+Batch size & 64 & 8\\
+Epochs & max 15, patience 2 (stopped at 7) & 3\\
+Dropout / grad.\ clip & 0.3 / 1.0 & grad.\ clip 1.0\\
+Decoding & greedy & beam 4, no-repeat 3-gram\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+\begin{table}[h]
+\centering\small
+\caption{ROUGE (F1) on the 1,000 test articles. Best value in bold.}
+\begin{tabular}{@{}lcccc@{}}
+\toprule Model & R-1 & R-2 & R-L & Words\\ \midrule
+Lead-1 & 16.87 & 1.67 & 12.43 & 21.13\\
+Model 1 (GRU+attn) & 20.48 & 4.07 & 16.63 & 22.98\\
+Model 2 (t5-small) & \textbf{32.07} & \textbf{10.50} & \textbf{24.99} & 17.76\\
+Reference & -- & -- & -- & 21.04\\ \bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[h]
+\centering
+\includegraphics[width=\columnwidth]{figures/loss_curves.png}
+\caption{Training and validation loss: Model 1 (left) and Model 2 (right).}
+\end{figure}
+\begin{table}[h]
+\centering\footnotesize
+\caption{Two test examples (reference, Model 1, Model 2).}
+\begin{tabular}{@{}p{0.9cm}p{6.9cm}@{}}
+\toprule Ref. & The US government has imposed sanctions on 13 senior Venezuelan officials as pressure mounts on President Maduro. \\
+M1 & russia has said it will not be able to visit the us president of the us presidential election .\\
+M2 & Venezuela's President Nicolas Maduro has called for US sanctions on the country's economy to be lifted.\\ \midrule
+Ref. & About 600 runners have taken part in the annual mountain race up Snowdon \ldots{} to mark its 40th anniversary.\\
+M1 & a \texttt{<unk>} \texttt{<unk>} \texttt{<unk>} in the \texttt{<unk>} 's \texttt{<unk>} \ldots{}\\
+M2 & A Welsh mountain racer has finished the Snowdon Race weekend with a runner-up at Llanberis.\\ \bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Analysis}
+\textbf{Model comparison.} Model 2 beats Model 1 by 11.59 ROUGE-1 points. It starts from pretrained language knowledge, while Model 1 learns English from 20k articles: its training loss kept falling (2.91 at epoch 7) while validation loss was lowest at epoch 5 (4.52), i.e.\ it overfits. Model 2 trained for 44.3 min against 26.6 min for Model 1 on a Tesla T4 (Google Colab); decoding 1,000 articles took 79 s and 4 s.
+
+\textbf{Why Lead-1 is weak.} 81.6\% of the bigrams in XSum summaries do not occur in the article, so the first sentence, which is an extract, is a poor match to a summary that rephrases the story (ROUGE-2 1.67).
+
+\textbf{Repetition and unknown words.} Repeated words or trigrams occur in 34.3\% of Model 1 outputs, against 0.5\% for both Model 2 and Lead-1. Greedy decoding has no mechanism to avoid repeating itself, whereas Model 2 uses a no-repeat constraint. 23.3\% of Model 1 outputs contain \texttt{<unk>}, because names and rare words fall outside the 30k vocabulary.
+
+\textbf{Hallucination.} We read 20 Model 2 summaries against the printed article excerpts: 14 of 20 (70\%) contain a fact that is not in the article. Examples are an invented role (``Bahrain's prime minister'' appealing for Rajab's release), a wrong event (Wiggins ``won the Tour de France''), a reversed meaning (Mourinho ``criticised'' by the FA although he was cleared) and a false event (Chris Brown ``shot in the head by police'' although he was unhurt). Small models can be fluent but unfaithful, which ROUGE does not measure. This check is manual and uses only 20 summaries.
+
+\textbf{Cost of truncation.} On the first 300 test articles, cutting Model 2's input to 128 tokens lowered ROUGE-1 / 2 / L from 32.68 / 10.81 / 25.47 to 29.74 / 8.61 / 22.88. Model 1 reads only 400 tokens, so text is lost in 43.3\% of articles.
+
+\textbf{Limitations.} Training used 20k articles, one seed and one split; the hallucination count rests on a small manual sample.
+
+\section{Conclusion}
+Fine-tuned t5-small was clearly the best model on ROUGE, and Lead-1 failed because XSum summaries are abstractive. The from-scratch GRU overfitted and repeated itself, and t5-small often stated facts that the article does not contain. Next we would add a faithfulness metric and train on more data.
+
+\section*{\centering\bfseries\small\scshape AI Use Disclosure}
+I used Claude (Anthropic) for writing and debugging the notebook code and for drafting this report. The following parts were generated or substantially assisted by AI: the notebook cells and all report sections. Claude also gave a first reading of the 20 summaries for the hallucination check, which I checked against the articles myself. I verified this content by running the notebook on Google Colab and checking every number in the report against its outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+\begin{thebibliography}{9}\small
+\bibitem{d1} S. Narayan, S. B. Cohen and M. Lapata, ``Don't give me the details, just the summary! Topic-aware convolutional neural networks for extreme summarization,'' EMNLP, 2018.
+\bibitem{d2} EdinburghNLP, ``xsum,'' Hugging Face, 2018. \url{https://huggingface.co/datasets/EdinburghNLP/xsum}
+\bibitem{d3} D. Bahdanau, K. Cho and Y. Bengio, ``Neural machine translation by jointly learning to align and translate,'' ICLR, 2015.
+\bibitem{d4} C. Raffel et al., ``Exploring the limits of transfer learning with a unified text-to-text transformer,'' JMLR, vol. 21, 2020.
+\bibitem{d5} C.-Y. Lin, ``ROUGE: A package for automatic evaluation of summaries,'' ACL Workshop, 2004.
+\end{thebibliography}
+\end{document}
